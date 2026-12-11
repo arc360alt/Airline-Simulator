@@ -22,6 +22,12 @@ export function clock(t: number): string {
 }
 
 export function duration(min: number): string {
+  // long waits (contract deadlines, events) read better in days
+  if (min >= 2 * 1440) {
+    const d = Math.floor(min / 1440);
+    const hrs = Math.floor((min % 1440) / 60);
+    return hrs ? `${d}d ${hrs}h` : `${d}d`;
+  }
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;

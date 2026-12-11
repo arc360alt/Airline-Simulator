@@ -3,7 +3,7 @@ import { hubPicker } from './hubPicker';
 import type { Airline } from '../game/types';
 import { h } from './dom';
 
-export const LIVERIES = ['#4fd1ff', '#ffb547', '#3ddc97', '#a78bfa', '#ff6b7d', '#e5e7eb', '#2f6fed', '#d4a648'];
+export const LIVERIES = ['#ffc400', '#ff5a36', '#2f8cff', '#2fbf71', '#b48cff', '#ff6fae', '#ede8dc', '#22c7b0'];
 const NAME_IDEAS = ['Meridian Air', 'Northwind Airways', 'Atlas Aviation', 'Horizon Pacific', 'Corsair International', 'Aurora Airlines', 'Sterling Air', 'Polaris Airways', 'Altair Air', 'Crescent Airlines'];
 const SLOGANS = ['Connecting the world.', 'Your journey, our priority.', 'Fly further.', 'Every mile matters.', 'Above and beyond.', 'Wherever you are going.'];
 

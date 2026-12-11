@@ -1,5 +1,7 @@
-import { AIRPORT_BY_CODE, SIZE_DEMAND, SIZE_PRICE } from '../data/airports';
-import { MODEL_BY_ID, attendantsNeeded, PILOTS_PER_PLANE, type PlaneModel } from '../data/planes';
+import { AIRPORT_BY_CODE, SIZE_DEMAND, SIZE_PRICE, traitOf } from '../data/airports';
+import { MODEL_BY_ID, attendantsNeeded, isFreighter, payloadSize, PILOTS_PER_PLANE, type PlaneModel } from '../data/planes';
+import { BASE_SLOTS, EXTRA_SLOTS } from '../data/facilities';
+import { activeRivals, eventDemand, facilityUpkeepTotal, fuelPriceNow } from './world';
 import { computeMods, type Mods } from '../data/research';
 import { DRINKS, FOOD, SEATS, WIFI, findAmenity } from '../data/amenities';
 import type { Plane, Staff, Route } from './types';
@@ -27,12 +29,52 @@ export function mods(): Mods {
 }
 
 export function airportPrice(code: string): number {
-  return Math.round(SIZE_PRICE[AIRPORT_BY_CODE[code].size] * mods().airportCost);
+  return Math.round(SIZE_PRICE[AIRPORT_BY_CODE[code].size] * traitOf(code).price * mods().airportCost);
+}
+
+export function hasFacility(code: string, id: string): boolean {
+  return !!S().facilities?.[code]?.includes(id);
 }
 
 export function landingFee(code: string, model: PlaneModel): number {
   const size = AIRPORT_BY_CODE[code].size;
-  return Math.round((30 + size * 25) * (1 + model.capacity / 60) * mods().fees);
+  const traitFees = hasFacility(code, 'slots') ? 1 : traitOf(code).fees;
+  return Math.round((30 + size * 25) * (1 + payloadSize(model) / 60) * traitFees * mods().fees);
+}
+
+/** How many of the player's routes a slot-limited airport allows (Infinity elsewhere). */
+export function slotLimit(code: string): number {
+  if (AIRPORT_BY_CODE[code].trait !== 'congested') return Infinity;
+  return BASE_SLOTS + (hasFacility(code, 'slots') ? EXTRA_SLOTS : 0);
+}
+
+export function slotsUsed(code: string): number {
+  return S().routes.filter((r) => r.from === code || r.to === code).length;
+}
+
+/** Freight rate in $ per tonne. */
+export function cargoRate(distance: number): number {
+  return 150 + distance * 0.5;
+}
+
+/**
+ * How much rival airlines eat into the player's loads on a city pair: more
+ * planes, cheaper fares and better reputation all bite harder.
+ */
+export function rivalPressure(from: string, to: string, priceMult: number): { pressure: number; rivals: { name: string; code: string; color: string; fare: number; planes: number }[] } {
+  const s = S();
+  let pressure = 0;
+  const rivals: { name: string; code: string; color: string; fare: number; planes: number }[] = [];
+  for (const r of activeRivals()) {
+    for (const rr of r.routes) {
+      if (!((rr.from === from && rr.to === to) || (rr.from === to && rr.to === from))) continue;
+      const fareGap = priceMult - rr.fare;
+      const repRatio = r.reputation / Math.max(10, s.reputation);
+      pressure += rr.planes * 0.055 * Math.max(0.3, 1 + fareGap * 1.5) * Math.sqrt(repRatio);
+      rivals.push({ name: r.name, code: r.code, color: r.color, fare: rr.fare, planes: rr.planes });
+    }
+  }
+  return { pressure: Math.min(0.4, pressure), rivals };
 }
 
 export function baseFare(distance: number): number {
@@ -53,7 +95,7 @@ export function xpForNext(level: number): number {
 }
 
 export function trainCost(st: Staff): number {
-  return salaryFor(st.role, st.level + 1) * 8;
+  return Math.round(salaryFor(st.role, st.level + 1) * 8 * mods().training);
 }
 
 export function crewFor(planeId: string): { pilots: Staff[]; attendants: Staff[] } {
@@ -109,7 +151,7 @@ export function flightMinutes(plane: Plane, distance: number): number {
 export function turnaroundMinutes(plane: Plane): number {
   const model = MODEL_BY_ID[plane.modelId];
   const attLvl = avgLevel(crewFor(plane.id).attendants);
-  const base = 35 + model.capacity * 0.18;
+  const base = 35 + payloadSize(model) * 0.18;
   return Math.max(15, base * (1.45 - attLvl * 0.075) * mods().turnaround);
 }
 
@@ -123,7 +165,9 @@ export function planeJoy(plane: Plane): number {
     findAmenity(FOOD, s.service.food).joy +
     findAmenity(DRINKS, s.service.drinks).joy +
     attLvl * 2.2 +
-    mods().crewJoy -
+    mods().crewJoy +
+    mods().cabinJoy +
+    (MODEL_BY_ID[plane.modelId].comfort ?? 0) -
     (100 - plane.condition) * 0.08;
   return Math.max(0, Math.min(100, joy));
 }
@@ -131,6 +175,7 @@ export function planeJoy(plane: Plane): number {
 export function fareBonus(plane: Plane): number {
   const s = S();
   return (
+    (MODEL_BY_ID[plane.modelId].fareBonus ?? 0) +
     findAmenity(WIFI, plane.wifi).fareBonus +
     findAmenity(SEATS, plane.seats).fareBonus +
     findAmenity(FOOD, s.service.food).fareBonus +
@@ -147,12 +192,17 @@ export function loadFactor(route: Route, plane: Plane): number {
   const s = S();
   const a = AIRPORT_BY_CODE[route.from];
   const b = AIRPORT_BY_CODE[route.to];
-  const demand = (SIZE_DEMAND[a.size] + SIZE_DEMAND[b.size]) / 2;
-  // passengers forgive higher prices if the service is nicer
-  const priceSensitivity = (route.priceMult - 1 - fareBonus(plane) * 0.6) * 0.75;
+  const ta = traitOf(a.code);
+  const tb = traitOf(b.code);
+  const terminals = (hasFacility(a.code, 'terminal') ? 0.06 : 0) + (hasFacility(b.code, 'terminal') ? 0.06 : 0);
+  const demand = ((SIZE_DEMAND[a.size] * ta.demand + SIZE_DEMAND[b.size] * tb.demand) / 2) *
+    ((eventDemand(a.code) + eventDemand(b.code)) / 2) * (1 + terminals);
+  // passengers forgive higher prices if the service is nicer; some airports care less about price
+  const sens = ((ta.priceSens + tb.priceSens) / 2) * mods().priceSens;
+  const priceSensitivity = (route.priceMult - 1 - fareBonus(plane) * 0.6) * 0.75 * sens;
   // more planes on the same route split the demand a little
   const competition = s.planes.filter((p) => p.routeId === route.id).length;
-  const crowd = Math.max(0, competition - 1) * 0.04;
+  const crowd = Math.max(0, competition - 1) * 0.04 + rivalPressure(route.from, route.to, route.priceMult).pressure;
   const lf =
     (0.32 + s.reputation / 220 + planeJoy(plane) / 300 + mods().loadBonus) * demand -
     priceSensitivity -
@@ -160,21 +210,46 @@ export function loadFactor(route: Route, plane: Plane): number {
   return Math.max(0.08, Math.min(1, lf));
 }
 
+/** Share of a freighter's hold that fills up on a route (0..1). */
+export function cargoLoad(route: Route, _plane?: Plane): number {
+  const s = S();
+  const a = AIRPORT_BY_CODE[route.from];
+  const b = AIRPORT_BY_CODE[route.to];
+  const demand = (SIZE_DEMAND[a.size] * traitOf(a.code).cargo + SIZE_DEMAND[b.size] * traitOf(b.code).cargo) / 2;
+  const hubs = (hasFacility(a.code, 'cargo-hub') ? 0.1 : 0) + (hasFacility(b.code, 'cargo-hub') ? 0.1 : 0);
+  const others = s.planes.filter((p) => p.routeId === route.id && isFreighter(MODEL_BY_ID[p.modelId])).length;
+  const lf = (0.5 + s.reputation / 400 + mods().loadBonus * 0.5 + hubs) * demand -
+    (route.priceMult - 1) * 0.55 - Math.max(0, others - 1) * 0.05;
+  return Math.max(0.1, Math.min(1, lf));
+}
+
 export function estimateLeg(route: Route, plane: Plane) {
   const model = MODEL_BY_ID[plane.modelId];
   const distance = distanceKm(route.from, route.to);
+  const fuelMult = hasFacility(route.from, 'fuel-farm') ? 0.9 : 1;
+  const fuel = distance * model.fuelBurn * fuelPriceNow() * mods().fuel * fuelMult;
+  const minutes = flightMinutes(plane, distance);
+  if (isFreighter(model)) {
+    const lf = cargoLoad(route, plane);
+    const cargo = Math.round(model.cargo! * lf);
+    const fare = cargoRate(distance) * route.priceMult * mods().fare;
+    const revenue = cargo * fare;
+    const cost = fuel + landingFee(route.to, model);
+    return { distance, lf, pax: 0, cargo, fare, revenue, fuel, cost, minutes };
+  }
   const lf = loadFactor(route, plane);
   const pax = Math.round(model.capacity * lf);
-  const fare = baseFare(distance) * route.priceMult * (1 + fareBonus(plane));
+  const lounge = hasFacility(route.from, 'lounge') ? 1.04 : 1;
+  const fare = baseFare(distance) * route.priceMult * (1 + fareBonus(plane)) * mods().fare * lounge;
   const revenue = pax * fare;
-  const fuel = distance * model.fuelBurn * S().fuelPrice * mods().fuel;
   const cost = fuel + landingFee(route.to, model) + pax * servicePerPax();
-  return { distance, lf, pax, fare, revenue, fuel, cost, minutes: flightMinutes(plane, distance) };
+  return { distance, lf, pax, cargo: 0, fare, revenue, fuel, cost, minutes };
 }
 
 export function repairCost(plane: Plane): number {
   const model = MODEL_BY_ID[plane.modelId];
-  return Math.round((100 - plane.condition) * model.price * 0.0009 * mods().repairCost);
+  const base = hasFacility(plane.location, 'hangar') ? 0.75 : 1;
+  return Math.round((100 - plane.condition) * model.price * 0.0009 * mods().repairCost * base);
 }
 
 export function repairMinutes(plane: Plane): number {
@@ -197,5 +272,9 @@ export function dailySalaries(): number {
 
 export function parkingFees(): number {
   // a small daily fee per owned airport keeps expansion meaningful
-  return S().owned.reduce((sum, code) => sum + AIRPORT_BY_CODE[code].size * 120, 0);
+  return S().owned.reduce((sum, code) => sum + airportUpkeep(code), 0) + facilityUpkeepTotal();
+}
+
+export function airportUpkeep(code: string): number {
+  return Math.round(AIRPORT_BY_CODE[code].size * 120 * traitOf(code).upkeep);
 }

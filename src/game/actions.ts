@@ -1,12 +1,14 @@
-import { MODEL_BY_ID, attendantsNeeded, PILOTS_PER_PLANE } from '../data/planes';
+import { MODEL_BY_ID, attendantsNeeded, isFreighter, PILOTS_PER_PLANE } from '../data/planes';
+import { FACILITY_BY_ID } from '../data/facilities';
 import { AIRPORT_BY_CODE } from '../data/airports';
 import { RESEARCH_BY_ID } from '../data/research';
 import { WIFI, SEATS, FOOD, DRINKS, findAmenity } from '../data/amenities';
 import { randomPlaneName } from '../data/names';
-import type { Airline, Plane } from './types';
+import type { Airline, Livery, Plane } from './types';
 import { bus } from './bus';
 import { S, game, freshState, log, uid, saveGame, MIN_PER_DAY } from './state';
-import { airportPrice, crewFor, distanceKm, hireFee, installCost, resaleValue, trainCost } from './economy';
+import { airportPrice, crewFor, distanceKm, hireFee, installCost, resaleValue, slotLimit, slotsUsed, trainCost } from './economy';
+import { MAX_ACTIVE_CONTRACTS, checkMilestones, ensureWorld, facilityCost } from './world';
 import { spend, earn, refreshCandidates, refreshMarket, startRepair } from './sim';
 import { money } from '../ui/format';
 
@@ -25,7 +27,7 @@ function afford(n: number): boolean {
   return S().money >= n;
 }
 
-export function updateAirline(patch: Partial<Pick<Airline, 'name' | 'code' | 'slogan' | 'color'>>): Result {
+export function updateAirline(patch: Partial<Pick<Airline, 'name' | 'code' | 'slogan' | 'color' | 'livery'>>): Result {
   const a = S().airline;
   const name = patch.name?.trim();
   const code = patch.code?.toUpperCase().replace(/[^A-Z]/g, '');
@@ -35,6 +37,7 @@ export function updateAirline(patch: Partial<Pick<Airline, 'name' | 'code' | 'sl
   if (code) a.code = code;
   if (patch.slogan !== undefined) a.slogan = patch.slogan.trim().slice(0, 40);
   if (patch.color) a.color = patch.color;
+  if (patch.livery) a.livery = { ...patch.livery } as Livery;
   document.documentElement.style.setProperty('--livery', a.color);
   return done(`Airline profile updated: ${a.name}.`, 'info');
 }
@@ -70,6 +73,7 @@ export function newGame(airline: Airline): void {
   game.speed = 1;
   refreshMarket();
   refreshCandidates();
+  ensureWorld();
   log(`${airline.name} has begun operations at ${AIRPORT_BY_CODE[airline.hub].city}. Acquire an aircraft, hire a crew and plan your first route.`, 'good');
   saveGame();
   bus.emit('change');
@@ -179,6 +183,7 @@ export function installUpgrade(planeId: string, kind: 'wifi' | 'seats', id: stri
   if (!p) return fail('No such plane');
   const list = kind === 'wifi' ? WIFI : SEATS;
   const item = findAmenity(list, id);
+  if (isFreighter(MODEL_BY_ID[p.modelId])) return fail('Freighters have no passenger cabin');
   if (item.requires && !s.research.includes(item.requires)) return fail('Research required');
   if (p[kind] === id) return fail('Already installed');
   const cost = installCost(item.cost, p);
@@ -308,6 +313,9 @@ export function createRoute(from: string, to: string): Result {
   if (from === to) return fail('Pick two different airports');
   if (!s.owned.includes(from) || !s.owned.includes(to)) return fail('You need landing rights at both ends');
   if (s.routes.some((r) => (r.from === from && r.to === to) || (r.from === to && r.to === from))) return fail('Route already exists');
+  for (const code of [from, to]) {
+    if (slotsUsed(code) >= slotLimit(code)) return fail(`${code} is slot-limited: all ${slotLimit(code)} of your slots are in use. Build Extra Slots there.`);
+  }
   s.routes.push({ id: uid('R'), from, to, priceMult: 1, flights: 0, profit: 0 });
   return done(`New route opened: ${from} ⇄ ${to} (${Math.round(distanceKm(from, to)).toLocaleString()} km).`, 'good');
 }
@@ -386,4 +394,52 @@ export function researchGrantCost(): number {
 export function setAutoRepair(threshold: number): void {
   S().autoRepairAt = threshold;
   bus.emit('change');
+}
+
+// ─── Airport facilities ─────────────────────────────────────────────────────
+
+export function buildFacility(code: string, id: string): Result {
+  const s = S();
+  const f = FACILITY_BY_ID[id];
+  if (!f) return fail('Unknown facility');
+  if (!s.owned.includes(code)) return fail('Buy landing rights there first');
+  if (f.congestedOnly && AIRPORT_BY_CODE[code].trait !== 'congested') return fail('Only needed at slot-limited airports');
+  const list = (s.facilities[code] ??= []);
+  if (list.includes(id)) return fail('Already built');
+  const cost = facilityCost(id, code);
+  if (!afford(cost)) return fail('Not enough money');
+  spend(cost);
+  list.push(id);
+  checkMilestones();
+  return done(`Built: ${f.name} at ${AIRPORT_BY_CODE[code].city} for ${money(cost)}.`, 'money');
+}
+
+// ─── Contracts ──────────────────────────────────────────────────────────────
+
+export function acceptContract(id: string): Result {
+  const s = S();
+  const c = s.contracts.find((x) => x.id === id);
+  if (!c || c.status !== 'offer') return fail('Offer no longer available');
+  if (s.contracts.filter((x) => x.status === 'active').length >= MAX_ACTIVE_CONTRACTS) return fail(`You can run at most ${MAX_ACTIVE_CONTRACTS} contracts at once`);
+  c.status = 'active';
+  c.deadline = s.time + c.days * MIN_PER_DAY;
+  return done(`Signed with ${c.client}: ${c.from} ⇄ ${c.to} within ${c.days} days.`, 'good');
+}
+
+export function declineContract(id: string): Result {
+  const s = S();
+  s.contracts = s.contracts.filter((x) => !(x.id === id && x.status === 'offer'));
+  return done();
+}
+
+export function abandonContract(id: string): Result {
+  const s = S();
+  const c = s.contracts.find((x) => x.id === id && x.status === 'active');
+  if (!c) return fail('No such contract');
+  c.deadline = s.time; // fails (with its penalty) at the next daily check
+  c.status = 'failed';
+  const fine = Math.round(c.reward * 0.1);
+  spend(fine);
+  s.reputation = Math.max(0, s.reputation - c.rep);
+  return done(`Pulled out of the ${c.client} contract. Penalty ${money(fine)}, -${c.rep} reputation.`, 'info');
 }

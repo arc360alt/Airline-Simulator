@@ -11,7 +11,7 @@ import { act, section, stat } from './common';
 import type { Panel } from './types';
 
 export const servicePanel: Panel = {
-  id: 'service', title: 'In-flight Service', short: 'Service', icon: 'service', color: '#ff3d7f', key: 'S',
+  id: 'service', title: 'In-flight Service', short: 'Service', icon: 'service', color: '#c2185b', key: 'S',
   render,
 };
 

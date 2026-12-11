@@ -1,60 +1,81 @@
 /* ── Design tokens ─────────────────────────────────────────────────────────
-   "Glass cockpit": frosted translucent panels, hairline borders, instrument
-   readouts in mono. Night = flight deck at cruise; Day = white instrument panel. */
+   "Departure Hall": the look of airport wayfinding. Solid sign plates instead
+   of frosted glass, pictogram tiles, split-flap boards and printed-ticket paper.
+   Night = terminal at 2 a.m. (charcoal + sign lights). Day = paper ticket stock
+   and black ink with hard, printed offset shadows. Sign plates (dock, drawer
+   headers) stay black in both modes, the way real signage does. */
 :root {
-  --font-ui: 'Barlow', system-ui, sans-serif;
-  --font-cond: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-ui: 'Overpass', system-ui, sans-serif;
+  --font-cond: 'Overpass', system-ui, sans-serif;
+  --font-mono: 'Overpass Mono', ui-monospace, monospace;
 
-  --bg0: #dce4ed;
-  --bg1: #f1f4f8;
-  --glass: rgba(255, 255, 255, 0.74);
-  --glass-strong: rgba(255, 255, 255, 0.94);
-  --well: rgba(15, 35, 60, 0.045);
-  --well-strong: rgba(15, 35, 60, 0.08);
-  --edge: rgba(15, 35, 60, 0.12);
-  --edge-strong: rgba(15, 35, 60, 0.24);
-  --text: #0f1b2b;
-  --muted: #5a6a7e;
-  --dim: #93a1b2;
-  --accent: #0a7fc0;
-  --accent-soft: rgba(10, 127, 192, 0.12);
+  /* paper & ink */
+  --bg0: #e4dccb;
+  --bg1: #efe9dc;
+  --glass: #fbf8f1;
+  --glass-strong: #fffdf8;
+  --well: rgba(30, 24, 12, 0.04);
+  --well-strong: rgba(30, 24, 12, 0.085);
+  --edge: rgba(30, 24, 12, 0.16);
+  --edge-strong: rgba(30, 24, 12, 0.42);
+  --ink-line: #17150f;
+  --text: #17150f;
+  --muted: #625b4e;
+  --dim: #9b9384;
+  --accent: #c8102e;
+  --accent-soft: rgba(200, 16, 46, 0.1);
   --accent-ink: #ffffff;
-  --amber: #c27400;
-  --good: #0f9a63;
-  --bad: #d33a4b;
-  --shadow: 0 10px 30px rgba(20, 40, 70, 0.12), 0 1px 2px rgba(20, 40, 70, 0.08);
+  --accent-fill: var(--accent);
+  --accent-fill-ink: var(--accent-ink);
+  --amber: #b35c00;
+  --good: #1c7a45;
+  --bad: #c8102e;
+  --shadow: 4px 4px 0 var(--ink-line);
+  --shadow-sm: 2px 2px 0 var(--ink-line);
   --glow: none;
-  --overlay: rgba(220, 228, 237, 0.55);
-  --livery: #4fd1ff;
+  --overlay: rgba(228, 220, 203, 0.72);
+  --livery: #ffc400;
 
-  --radius: 10px;
-  --radius-sm: 6px;
-  --blur: blur(16px) saturate(140%);
+  /* sign plates are black in every mode */
+  --sign: #141517;
+  --sign-2: #202226;
+  --sign-text: #f1ede3;
+  --sign-muted: #8c8a84;
+  --flap-bg: #1b1c1f;
+  --flap-text: #f6f1e4;
+
+  --radius: 3px;
+  --radius-sm: 2px;
+  --blur: none;
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --bg0: #03060c;
-  --bg1: #0a1524;
-  --glass: rgba(9, 17, 29, 0.7);
-  --glass-strong: rgba(8, 14, 25, 0.92);
-  --well: rgba(150, 200, 255, 0.045);
-  --well-strong: rgba(150, 200, 255, 0.09);
-  --edge: rgba(140, 190, 255, 0.13);
-  --edge-strong: rgba(140, 190, 255, 0.28);
-  --text: #dde7f2;
-  --muted: #7f8fa5;
-  --dim: #4d5c70;
-  --accent: #4fd1ff;
-  --accent-soft: rgba(79, 209, 255, 0.12);
-  --accent-ink: #03131c;
-  --amber: #ffb547;
-  --good: #3ddc97;
-  --bad: #ff5d6c;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  --glow: 0 0 14px rgba(79, 209, 255, 0.35);
-  --overlay: rgba(2, 5, 10, 0.6);
+  --bg0: #0c0d0f;
+  --bg1: #15171a;
+  --glass: #17191c;
+  --glass-strong: #1d1f23;
+  --well: rgba(255, 245, 225, 0.035);
+  --well-strong: rgba(255, 245, 225, 0.075);
+  --edge: rgba(255, 245, 225, 0.1);
+  --edge-strong: rgba(255, 245, 225, 0.24);
+  --ink-line: #000000;
+  --text: #ede8dc;
+  --muted: #9b958a;
+  --dim: #5f5b54;
+  --accent: #ffc400;
+  --accent-soft: rgba(255, 196, 0, 0.12);
+  --accent-ink: #141517;
+  --amber: #ff9a1f;
+  --good: #3fcf7f;
+  --bad: #ff4b5c;
+  --shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
+  --shadow-sm: 2px 2px 0 rgba(0, 0, 0, 0.6);
+  --glow: none;
+  --overlay: rgba(6, 7, 8, 0.72);
+  --sign: #0b0c0d;
+  --sign-2: #1a1b1e;
+  --flap-bg: #0f1012;
   color-scheme: dark;
 }
 
@@ -86,47 +107,53 @@ button:disabled { cursor: not-allowed; }
   position: absolute;
   inset: 0;
   z-index: 0; /* own stacking context: CSS2D labels set z-index and must stay under the UI */
-  background: radial-gradient(ellipse at 50% 45%, var(--bg1), var(--bg0) 75%);
+  background: var(--bg0);
 }
 .sky canvas { display: block; touch-action: none; }
+/* printed halftone dots around the edges, like a map on ticket stock */
 .sky-vignette {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(var(--edge) 1px, transparent 1px) 0 0 / 80px 80px,
-    linear-gradient(90deg, var(--edge) 1px, transparent 1px) 0 0 / 80px 80px;
+  background: radial-gradient(circle at 1px 1px, var(--edge-strong) 1px, transparent 1.5px) 0 0 / 14px 14px;
   opacity: 0.35;
-  mask-image: radial-gradient(ellipse at center, transparent 30%, #000 85%);
-  -webkit-mask-image: radial-gradient(ellipse at center, transparent 30%, #000 85%);
+  mask-image: radial-gradient(ellipse at center, transparent 42%, #000 95%);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 42%, #000 95%);
 }
 
 .globe-labels { position: absolute; inset: 0; pointer-events: none; }
 .globe-label {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--glass-strong);
-  border: 1px solid var(--edge-strong);
-  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 4px 0;
+  border-radius: 1px;
+  background: var(--sign);
+  color: var(--sign-text);
   transform: translateY(-14px);
   white-space: nowrap;
 }
-.globe-label.owned { border-color: var(--accent); color: var(--accent); }
-.globe-label.selected { border-color: var(--amber); color: var(--amber); }
+.globe-label.owned { background: var(--accent-fill); color: var(--accent-fill-ink); }
+.globe-label.selected { background: var(--sign-text); color: var(--sign); outline: 2px solid var(--sign); }
 
 .ui { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ui > * { pointer-events: auto; }
 
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: var(--edge-strong); border-radius: 8px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--edge-strong); border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 .pos { color: var(--good); }
 .neg { color: var(--bad); }
+
+/* signage-style heading: heavy, tight, uppercase */
+.sign-type {
+  font-family: var(--font-ui);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

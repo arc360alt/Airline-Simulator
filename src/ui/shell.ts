@@ -16,10 +16,12 @@ import { servicePanel } from './panels/service';
 import { researchPanel } from './panels/research';
 import { financePanel } from './panels/finance';
 import { settingsPanel } from './panels/settings';
+import { contractsPanel } from './panels/contracts';
+import { marketPanel } from './panels/market';
 
 export const PANELS: Panel[] = [
   fleetPanel, storePanel, crewPanel, routesPanel, airportsPanel,
-  servicePanel, researchPanel, financePanel, settingsPanel,
+  servicePanel, contractsPanel, researchPanel, marketPanel, financePanel, settingsPanel,
 ];
 
 
@@ -75,7 +77,7 @@ function canRerender(): boolean {
 export function mountShell(root: HTMLElement): void {
   const dock = h('nav.dock',
     PANELS.map((p) => {
-      const btn = h('button.dock-btn', { 'data-panel': p.id, onclick: () => openPanel(p.id), title: `${p.title} (${p.key})`, style: { '--btn-color': p.color } as any },
+      const btn = h('button.dock-btn', { 'data-panel': p.id, 'data-key': p.key, onclick: () => openPanel(p.id), title: `${p.title} (${p.key})`, style: { '--btn-color': p.color } as any },
         h('span.dock-icon', iconEl(p.icon, 22)),
         h('span.dock-label', p.short),
       );

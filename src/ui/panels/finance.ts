@@ -4,10 +4,11 @@ import { dailySalaries, parkingFees } from '../../game/economy';
 import { h } from '../dom';
 import { clock, money } from '../format';
 import { section, stat } from './common';
+import { facilityUpkeepTotal, fuelPriceNow } from '../../game/world';
 import type { Panel } from './types';
 
 export const financePanel: Panel = {
-  id: 'finance', title: 'Company Books', short: 'Books', icon: 'finance', color: '#06d6a0', key: 'L',
+  id: 'finance', title: 'Company Books', short: 'Books', icon: 'finance', color: '#2f8a3e', key: 'L',
   render,
 };
 
@@ -61,7 +62,7 @@ function chart(days: DayLedger[]): HTMLCanvasElement {
       draw(d.expenses, bad, 1);
       if (days.length <= 16 || i % 2 === 0) {
         ctx.fillStyle = muted;
-        ctx.font = '10px "IBM Plex Mono", monospace';
+        ctx.font = '600 10px "Overpass Mono", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`D${d.day}`, x, H - 6);
       }
@@ -101,8 +102,9 @@ function render(): HTMLElement {
     ),
     section('Daily overheads',
       h('div.kv', h('span', 'Crew wages'), h('b', money(dailySalaries()))),
-      h('div.kv', h('span', 'Airport upkeep'), h('b', money(parkingFees()))),
-      h('div.kv', h('span', 'Fuel price'), h('b', `$${s.fuelPrice.toFixed(2)} / L`)),
+      h('div.kv', h('span', 'Airport & facility upkeep'), h('b', money(parkingFees()))),
+      h('div.kv', h('span', '…of which facilities'), h('b', money(facilityUpkeepTotal()))),
+      h('div.kv', h('span', 'Fuel price'), h('b', `$${fuelPriceNow().toFixed(2)} / L`)),
     ),
     section('All-time',
       h('div.stat-grid',
@@ -112,6 +114,8 @@ function render(): HTMLElement {
         stat('Incidents', String(s.stats.incidents)),
         stat('Crashes', String(s.stats.crashes), s.stats.crashes ? 'warn' : ''),
         stat('Fleet', `${fleetValue} planes`),
+        stat('Freight', `${Math.round(s.stats.cargo ?? 0).toLocaleString()} t`),
+        stat('Contracts', String(s.stats.contracts ?? 0)),
       ),
     ),
     section('Logbook',

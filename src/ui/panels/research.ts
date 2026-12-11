@@ -8,7 +8,7 @@ import { act } from './common';
 import type { Panel } from './types';
 
 export const researchPanel: Panel = {
-  id: 'research', title: 'Research Lab', short: 'Research', icon: 'research', color: '#7a5cff', key: 'T',
+  id: 'research', title: 'Research Lab', short: 'Research', icon: 'research', color: '#4c51bf', key: 'T',
   render,
 };
 
@@ -43,7 +43,7 @@ function render(): HTMLElement {
     lanes.push({ branch: b, top, height: y - top });
     y += 8;
   }
-  const width = 3 * COL_W + 16;
+  const width = (Math.max(...RESEARCH.map((n) => n.tier)) + 1) * COL_W + 16;
   const height = y;
   const pos = (n: ResearchNode) => ({ x: 12 + n.tier * COL_W, y: rowY.get(n.row)! + 8 });
 

@@ -7,7 +7,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { AIRPORTS, AIRPORT_BY_CODE } from '../data/airports';
-import { MODEL_BY_ID } from '../data/planes';
+import { distanceKm } from '../game/economy';
 import type { GameState } from '../game/types';
 import { settings } from '../game/state';
 import { globePalette } from '../ui/theme';
@@ -48,6 +48,9 @@ export class Globe {
   private airportsGroup = new THREE.Group();
   private routesGroup = new THREE.Group();
   private planesGroup = new THREE.Group();
+  /** rival airlines' traffic: drawn, but not clickable */
+  private rivalGroup = new THREE.Group();
+  private rivalMeshes = new Map<string, THREE.Group>();
   private fxGroup = new THREE.Group();
   private planeMeshes = new Map<string, THREE.Group>();
   private arcMaterials: LineMaterial[] = [];
@@ -145,7 +148,7 @@ export class Globe {
     this.stars = this.makeStars();
     this.scene.add(this.stars);
 
-    this.scene.add(this.airportsGroup, this.routesGroup, this.planesGroup, this.fxGroup);
+    this.scene.add(this.airportsGroup, this.routesGroup, this.planesGroup, this.rivalGroup, this.fxGroup);
 
     this.bindPointer();
     window.addEventListener('resize', () => this.resize());
@@ -410,8 +413,9 @@ export class Globe {
     }
 
     // repaint plane colours if the livery changed
-    if (s.airline.color !== this.lastAirline) {
-      this.lastAirline = s.airline.color;
+    const liveryKey = `${s.airline.color}|${s.airline.code}|${JSON.stringify(s.airline.livery ?? {})}`;
+    if (liveryKey !== this.lastAirline) {
+      this.lastAirline = liveryKey;
       for (const mesh of this.planeMeshes.values()) this.planesGroup.remove(mesh);
       this.planeMeshes.clear();
     }
@@ -424,11 +428,9 @@ export class Globe {
       flying.add(p.id);
       let mesh = this.planeMeshes.get(p.id);
       if (!mesh) {
-        mesh = buildPlaneMesh(s.airline.color);
+        mesh = buildPlaneMesh(s.airline.color, s.airline.livery, s.airline.code);
         mesh.userData.planeId = p.id;
-        // tint the wing colour to the model so mixed fleets are fun to look at
-        const accent = (mesh.children[2] as THREE.Mesh).material as THREE.MeshLambertMaterial;
-        accent.color.set(MODEL_BY_ID[p.modelId].color).lerp(new THREE.Color(s.airline.color), 0.5);
+        mesh.userData.modelId = p.modelId;
         this.planeMeshes.set(p.id, mesh);
         this.planesGroup.add(mesh);
       }
@@ -451,6 +453,49 @@ export class Globe {
     }
   }
 
+  /**
+   * Rival planes aren't simulated one by one: each rival route has N planes
+   * shuttling back and forth, placed by the clock so they move smoothly.
+   */
+  private syncRivals(s: GameState, zoom: number): void {
+    const live = new Set<string>();
+    let drawn = 0;
+    for (const r of s.rivals ?? []) {
+      if (r.bankrupt) continue;
+      for (const rr of r.routes) {
+        const minutes = distanceKm(rr.from, rr.to) / 800 * 60 + 60;
+        for (let i = 0; i < rr.planes && drawn < 48; i++, drawn++) {
+          const key = `${r.id}:${rr.from}${rr.to}:${i}`;
+          live.add(key);
+          let mesh = this.rivalMeshes.get(key);
+          if (!mesh) {
+            mesh = buildPlaneMesh(r.color, { pattern: 'full', secondary: '#ffffff', tailArt: 'code' }, r.code, { halo: false });
+            this.rivalMeshes.set(key, mesh);
+            this.rivalGroup.add(mesh);
+          }
+          const phase = (s.time / (2 * minutes) + i / rr.planes + (rr.since % 7) / 7) % 1;
+          const outbound = phase < 0.5;
+          const from = outbound ? rr.from : rr.to;
+          const to = outbound ? rr.to : rr.from;
+          const t = Math.min(0.985, Math.max(0.015, (outbound ? phase : phase - 0.5) * 2));
+          const height = arcHeight(from, to) * 0.85;
+          const pos = arcPoint(from, to, t, height);
+          const ahead = arcPoint(from, to, Math.min(1, t + 0.01), height);
+          mesh.position.copy(pos);
+          mesh.up.copy(pos).normalize();
+          mesh.lookAt(ahead);
+          mesh.scale.setScalar(1.15 * zoom);
+        }
+      }
+    }
+    for (const [key, mesh] of this.rivalMeshes) {
+      if (!live.has(key)) {
+        this.rivalGroup.remove(mesh);
+        this.rivalMeshes.delete(key);
+      }
+    }
+  }
+
   private hideBacksideLabels(): void {
     const camDir = this.camera.position.clone().normalize();
     this.airportsGroup.traverse((o) => {
@@ -469,6 +514,7 @@ export class Globe {
     if (s) {
       this.syncWorld(s);
       this.syncPlanes(s, zoom);
+      this.syncRivals(s, zoom);
     }
 
     for (const child of this.airportsGroup.children) if (child.userData.scalable) child.scale.setScalar(zoom);

@@ -1,0 +1,171 @@
+/* ── Living world: contracts, market, rivals, events, facilities, livery ── */
+
+/* the dock holds 11 signs now: make each a bit shorter */
+.dock-btn { padding: 7px 2px 5px; gap: 4px; }
+.dock-icon { width: 30px; height: 30px; }
+.dock-label { font-size: 9px; }
+
+/* HUD chips */
+.chip .chip-val.neg { color: #ff6b5d; }
+.chip .chip-val.pos { color: #3fcf7f; }
+.news-chip.alert { background: #c8102e; color: #fff; }
+.news-chip.alert .chip-key, .news-chip.alert .chip-val { color: #fff; }
+.news-chip.alert:hover { background: #a00d25; }
+
+/* ── Contracts: work orders on a clipboard ──────────────────────────── */
+.contract-list { display: flex; flex-direction: column; gap: 12px; }
+.contract-card { border-left: 8px solid var(--kind); }
+.contract-card.done, .contract-card.failed { opacity: 0.72; }
+.contract-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.contract-kind {
+  font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #fff; background: var(--kind); padding: 2px 7px 0; border-radius: 1px;
+}
+.contract-client { font-weight: 700; flex: 1; }
+.contract-reward { font-family: var(--font-mono); font-weight: 600; font-size: 17px; color: var(--good); }
+.contract-terms { display: flex; gap: 18px; margin: 10px 0; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+.contract-terms b { font-family: var(--font-mono); font-weight: 600; color: var(--text); font-size: 14px; }
+.contract-progress { margin: 8px 0 10px; font-size: 12px; font-family: var(--font-mono); display: flex; flex-direction: column; gap: 6px; }
+.contract-ready { font-size: 12px; font-weight: 700; color: var(--amber); margin-bottom: 10px; }
+.contract-ready.ok { color: var(--good); }
+.contract-stamp {
+  display: inline-block; margin-top: 4px; font-weight: 900; font-size: 14px; letter-spacing: 0.12em;
+  color: var(--kind); border: 2.5px solid currentColor; padding: 4px 10px 1px; transform: rotate(-4deg);
+}
+.contract-card.failed .contract-stamp { color: var(--bad); }
+
+/* ── Market ─────────────────────────────────────────────────────────── */
+.ipo-card p { margin: 0 0 10px; line-height: 1.5; }
+.ipo-card .statbar { margin: 6px 0 10px; }
+.big-number { font-family: var(--font-mono); font-weight: 600; font-size: 24px; }
+
+.leaderboard { display: flex; flex-direction: column; border: 1.5px solid var(--edge-strong); border-radius: var(--radius); overflow: hidden; }
+.leader-row {
+  display: flex; align-items: center; gap: 12px; padding: 9px 12px 7px;
+  border-bottom: 1px dashed var(--edge); background: var(--glass-strong);
+}
+:root[data-theme='dark'] .leader-row { background: transparent; }
+.leader-row:last-child { border-bottom: none; }
+.leader-row.you { background: color-mix(in srgb, var(--accent) 14%, var(--glass-strong)); }
+.leader-rank { font-weight: 900; font-size: 20px; width: 22px; text-align: center; padding-top: 3px; }
+.leader-row:first-child .leader-rank { color: #b8860b; }
+.leader-logo { width: 34px; height: 34px; font-size: 13px; }
+.leader-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.leader-main b { display: flex; align-items: center; font-weight: 800; }
+.leader-main small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leader-value { font-family: var(--font-mono); font-weight: 600; }
+.rival-routes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.rival-routes .tag { margin: 0; }
+
+.event-list { display: flex; flex-direction: column; gap: 10px; }
+.event-card { border-left: 8px solid var(--bad); }
+.event-card.good { border-left-color: var(--good); }
+.event-title { font-weight: 800; font-size: 15px; text-transform: uppercase; }
+.event-card .hint { margin: 6px 0 4px; }
+button.event-airport { cursor: pointer; background: transparent; }
+button.event-airport.yours { background: var(--bad); color: #fff; border-color: var(--bad); }
+.event-card.good button.event-airport.yours { background: var(--good); border-color: var(--good); }
+
+.milestone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.milestone {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px 8px;
+  border: 1.5px dashed var(--edge-strong); border-radius: var(--radius); opacity: 0.7;
+}
+.milestone b { font-weight: 800; }
+.milestone .hint { margin: 2px 0; font-size: 12px; }
+.milestone.done { border-style: solid; border-color: var(--text); opacity: 1; background: var(--glass-strong); box-shadow: var(--shadow-sm); }
+:root[data-theme='dark'] .milestone.done { background: var(--well); }
+.milestone-badge { font-size: 22px; line-height: 1; color: var(--dim); }
+.milestone.done .milestone-badge { color: #b8860b; }
+.milestone-reward { font-family: var(--font-mono); font-weight: 600; font-size: 11px; color: var(--good); }
+
+/* ── Routes: rival competition strip ────────────────────────────────── */
+.rival-strip {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;
+  padding: 6px 8px 4px; border: 1.5px solid var(--bad); border-radius: var(--radius-sm);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bad) 8%, transparent) 0 8px, transparent 8px 16px);
+}
+.rival-strip-label { font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--bad); }
+.rival-chip { font-family: var(--font-mono); font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.rival-chip b { background: var(--rc); color: #141517; padding: 1px 4px 0; border-radius: 1px; font-family: var(--font-ui); font-weight: 900; }
+.rival-strip-cost { margin-left: auto; font-family: var(--font-mono); font-weight: 600; font-size: 11px; color: var(--bad); }
+
+/* ── Airports: facilities ───────────────────────────────────────────── */
+.trait-desc.alert { color: #ff6b5d; font-weight: 700; opacity: 1; }
+.facility-grid { display: flex; flex-direction: column; gap: 6px; }
+.facility {
+  display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center;
+  padding: 9px 12px 7px; border: 1.5px solid var(--edge-strong); border-radius: var(--radius); background: var(--glass-strong);
+}
+:root[data-theme='dark'] .facility { background: var(--well); }
+.facility.built { border-left: 6px solid var(--good); }
+.facility-emoji { font-size: 20px; text-align: center; }
+.facility-main b { font-weight: 800; }
+.facility-main .hint { margin: 1px 0 0; font-size: 12px; }
+
+/* ── Store: fire sale sticker ───────────────────────────────────────── */
+.fire-sale {
+  font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+  color: #fff; background: #c8102e; padding: 3px 8px 1px; border-radius: 1px; margin-bottom: 10px; align-self: flex-start;
+}
+
+/* ── Livery editor ──────────────────────────────────────────────────── */
+.livery-editor { border: 1.5px solid var(--edge-strong); border-radius: var(--radius); padding: 12px; background: var(--well); }
+.livery-preview {
+  border-radius: var(--radius-sm); margin-bottom: 12px; padding: 8px 12px 0;
+  background: linear-gradient(#bfe0f5, #e9f4fb 70%, #d8d2c2 70%, #d8d2c2);
+  border: 1.5px solid var(--edge-strong);
+}
+:root[data-theme='dark'] .livery-preview { background: linear-gradient(#1b2433, #2a3447 70%, #24262b 70%, #24262b); }
+.livery-svg { display: block; width: 100%; max-width: 420px; margin: 0 auto; height: auto; }
+.livery-editor .field:last-child { margin-bottom: 0; }
+.colour-input { width: 30px; height: 30px; padding: 0; border: 2px dashed var(--edge-strong); border-radius: 2px; background: none; cursor: pointer; }
+.colour-input::-webkit-color-swatch-wrapper { padding: 2px; }
+.colour-input::-webkit-color-swatch { border: none; }
+.swatch.active { transform: translate(-2px, -2px); box-shadow: 3px 3px 0 var(--text); outline: 2px solid var(--text); outline-offset: 2px; }
+.wrap-seg { flex-wrap: wrap; }
+.art-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; }
+.art-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px;
+  border: 1.5px solid var(--edge-strong); border-radius: 2px; background: transparent; color: var(--text);
+}
+.art-btn small { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.art-btn:hover { border-color: var(--text); }
+.art-btn.active { background: var(--text); color: var(--glass); border-color: var(--text); }
+.art-btn.active small { color: var(--glass); }
+.art-txt { font-weight: 900; font-size: 14px; height: 20px; line-height: 22px; }
+.art-ico { height: 20px; }
+
+/* buttons on the black airport sign keep normal ink */
+.airport-detail .btn:not(.primary) { color: var(--text); }
+
+/* ── Dock fits the window instead of scrolling ──────────────────────────
+   11 signs need ~640px. Rather than show a scrollbar (which eats into the
+   70px column), the dock gets more compact as the window gets shorter. */
+.dock { max-height: calc(100vh - 150px); scrollbar-width: none; }
+.dock::-webkit-scrollbar { display: none; }
+
+/* shorter windows: tighter spacing */
+@media (min-width: 861px) and (max-height: 860px) {
+  .dock-btn { padding: 5px 2px 3px; gap: 3px; }
+  .dock-icon { width: 28px; height: 28px; }
+  .dock-label { font-size: 8.5px; }
+}
+/* short windows: icons only (names stay in the hover tooltip) */
+@media (min-width: 861px) and (max-height: 740px) {
+  .dock-btn { width: 54px; padding: 5px 2px; }
+  .dock-icon { width: 30px; height: 30px; }
+  .dock-label { display: none; }
+  .dock-btn::after { top: 2px; right: 3px; font-size: 8px; }
+  .checklist, .toast-tray { left: 82px; }
+}
+/* very short windows: smaller tiles */
+@media (min-width: 861px) and (max-height: 610px) {
+  .dock-btn { padding: 4px 2px; }
+  .dock-icon { width: 24px; height: 24px; }
+  .dock-icon .ico { width: 18px; height: 18px; }
+}
+/* phone layout: the dock is a horizontal strip; hide its scrollbar too */
+@media (max-width: 860px) {
+  .dock { max-height: none; }
+}

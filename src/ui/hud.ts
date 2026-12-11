@@ -3,7 +3,9 @@ import { S, game, SPEEDS } from '../game/state';
 import { h } from './dom';
 import { clock, money } from './format';
 import { sfx } from './sfx';
+import { ui } from './uiState';
 import { iconEl } from './icons';
+import { fuelPriceNow, sharePrice } from '../game/world';
 
 /** Split-flap style text: each glyph sits on its own tile and flips when it changes. */
 class Flap {
@@ -48,6 +50,8 @@ export function mountHud(root: HTMLElement): void {
   const rp = h('span.chip-val');
   const fuel = h('span.chip-val');
   const fleet = h('span.chip-val');
+  const news = h('span.chip-val');
+  const share = h('span.chip-val');
 
   const speedBtns = SPEEDS.map((sp, i) =>
     h('button.speed-btn', {
@@ -75,6 +79,15 @@ export function mountHud(root: HTMLElement): void {
       h('button.chip', { title: 'Research points', onclick: () => bus.emit('openPanel', 'research') }, iconEl('rp', 15), h('span.chip-key', 'RP'), rp),
       h('div.chip', { title: 'Fuel price per litre' }, iconEl('fuel', 15), h('span.chip-key', 'FUEL'), fuel),
       h('button.chip', { title: 'Planes in the air / fleet size', onclick: () => bus.emit('openPanel', 'fleet') }, iconEl('fleet', 15), h('span.chip-key', 'AIRBORNE'), fleet),
+      h('button.chip.news-chip', {
+        title: 'World events happening now',
+        onclick: () => {
+          ui.tabs.market = 'news';
+          bus.emit('openPanel', 'market');
+          bus.emit('change');
+        },
+      }, iconEl('news', 15), h('span.chip-key', 'NEWS'), news),
+      h('button.chip', { title: 'Share price', onclick: () => bus.emit('openPanel', 'market') }, iconEl('market', 15), h('span.chip-key', 'SHARE'), share),
     ),
     h('div.hud-time', time, h('div.speed-row', speedBtns)),
   );
@@ -105,7 +118,13 @@ export function mountHud(root: HTMLElement): void {
     joy.style.width = `${s.satisfaction}%`;
     joyVal.textContent = s.satisfaction.toFixed(0);
     rp.textContent = Math.floor(s.rp).toString();
-    fuel.textContent = `$${s.fuelPrice.toFixed(2)}`;
+    const fp = fuelPriceNow();
+    fuel.textContent = `$${fp.toFixed(2)}`;
+    fuel.classList.toggle('neg', fp > s.fuelPrice * 1.05);
+    fuel.classList.toggle('pos', fp < s.fuelPrice * 0.95);
+    news.textContent = String(s.events?.length ?? 0);
+    news.parentElement!.classList.toggle('alert', (s.events ?? []).some((e) => e.closed && e.airports.some((c) => s.owned.includes(c))));
+    share.textContent = `$${sharePrice().toFixed(2)}`;
     fleet.textContent = `${s.planes.filter((p) => p.status === 'flying').length}/${s.planes.length}`;
     speedBtns.forEach((b, i) => b.classList.toggle('active', SPEEDS[i] === game.speed));
     hud.classList.toggle('paused', game.speed === 0);

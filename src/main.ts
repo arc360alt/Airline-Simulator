@@ -1,10 +1,10 @@
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow-condensed/500.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/overpass/400.css';
+import '@fontsource/overpass/600.css';
+import '@fontsource/overpass/700.css';
+import '@fontsource/overpass/800.css';
+import '@fontsource/overpass/900.css';
+import '@fontsource/overpass-mono/400.css';
+import '@fontsource/overpass-mono/600.css';
 import './styles/base.css';
 import './styles/hud.css';
 import './styles/components.css';
@@ -12,11 +12,13 @@ import './styles/panels.css';
 import './styles/research.css';
 import './styles/onboarding.css';
 import './styles/tutorial.css';
+import './styles/world.css';
 
 import { bus } from './game/bus';
 import { beginNewSlot, game, listSaves, loadSlot, settings, takeBootIntent } from './game/state';
 import { newGame } from './game/actions';
 import { tick } from './game/sim';
+import { ensureWorld } from './game/world';
 import { Globe } from './globe/globe';
 import { h } from './ui/dom';
 import { applyTheme } from './ui/theme';
@@ -59,6 +61,7 @@ async function boot(): Promise<void> {
   requestAnimationFrame(loop);
 
   const fresh = await chooseAirline(app);
+  ensureWorld(); // older saves get rivals, contracts and the stock market
 
   const ui$ = h('div.ui');
   app.appendChild(ui$);

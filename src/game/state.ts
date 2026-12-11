@@ -12,7 +12,7 @@ export const SPEEDS = [0, 1, 3, 8, 20];
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
-  accent: 'blue',
+  accent: 'yellow',
   autoRotate: true,
   showLabels: true,
   showAllAirports: true,
@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export function freshState(airline: Airline): GameState {
   return {
     version: 1,
-    airline,
+    airline: { ...airline, livery: airline.livery ?? { pattern: 'classic', secondary: '#141517', tailArt: 'code' } },
     money: 850_000,
     time: 6 * 60,
     reputation: 50,
@@ -52,6 +52,13 @@ export function freshState(airline: Airline): GameState {
     log: [],
     stats: { pax: 0, flights: 0, crashes: 0, revenue: 0, incidents: 0 },
     nextId: 1,
+    rivals: [],
+    events: [],
+    contracts: [],
+    lastContractsDay: -1,
+    facilities: {},
+    shares: { public: false, ipoDay: -1, history: [], confidence: 60, target: 0, targetDay: 0, beaten: 0, missed: 0 },
+    milestones: [],
   };
 }
 

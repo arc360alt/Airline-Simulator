@@ -4,7 +4,9 @@ import { S } from '../../game/state';
 import { bus } from '../../game/bus';
 import type { Route } from '../../game/types';
 import { createRoute, deleteRoute, setRoutePrice } from '../../game/actions';
-import { distanceKm, estimateLeg } from '../../game/economy';
+import { distanceKm, estimateLeg, rivalPressure, slotLimit, slotsUsed } from '../../game/economy';
+import { closureAt } from '../../game/world';
+import { isFreighter } from '../../data/planes';
 import { h } from '../dom';
 import { dist, duration, money, pct } from '../format';
 import { confirmModal } from '../modal';
@@ -14,7 +16,7 @@ import { empty, refreshPanel } from './common';
 import type { Panel } from './types';
 
 export const routesPanel: Panel = {
-  id: 'routes', title: 'Route Planner', short: 'Routes', icon: 'routes', color: '#ffb703', key: 'R',
+  id: 'routes', title: 'Route Planner', short: 'Routes', icon: 'routes', color: '#b8860b', key: 'R',
   render,
 };
 
@@ -52,6 +54,7 @@ function planner(): HTMLElement {
     ),
     h('div.planner-info',
       h('span', `${dist(d)}`),
+      [ui.routeFrom, ui.routeTo].filter((c) => slotLimit(c) !== Infinity).map((c) => h('span', { class: slotsUsed(c) >= slotLimit(c) ? 'neg' : '' }, `${c} slots ${slotsUsed(c)}/${slotLimit(c)}`)),
       h('span', canFly.length ? `Your ${canFly.map((m) => m.name.split(' ')[0]).join(', ')} can fly it` : fleetModels.length ? 'None of your planes have the range' : 'No planes yet'),
     ),
     h('button.btn.primary.wide', {
@@ -78,9 +81,10 @@ function routeCard(r: Route): HTMLElement {
       return;
     }
     const e = estimateLeg(r, sample);
+    const freight = isFreighter(MODEL_BY_ID[sample.modelId]);
     estEl.append(
-      h('span', `${money(e.fare)} fare`),
-      h('span', `${pct(e.lf)} full`),
+      h('span', freight ? `${money(e.fare)}/t` : `${money(e.fare)} fare`),
+      h('span', freight ? `${e.cargo} t` : `${pct(e.lf)} full`),
       h('span', `${duration(e.minutes)}`),
       h('span', { class: e.revenue - e.cost >= 0 ? 'pos' : 'neg' }, `${money(e.revenue - e.cost)}/flight`),
     );
@@ -116,6 +120,19 @@ function routeCard(r: Route): HTMLElement {
       h('div.slider-ends', h('span', 'Bargain'), h('span', 'Fair'), h('span', 'Premium')),
     ),
     estEl,
+    (() => {
+      const rp = rivalPressure(r.from, r.to, r.priceMult);
+      if (!rp.rivals.length) return null;
+      return h('div.rival-strip',
+        h('span.rival-strip-label', '⚔ Contested'),
+        rp.rivals.map((x) => h('span.rival-chip', { style: { '--rc': x.color } as any, title: x.name }, h('b', x.code), ` ${x.planes}✈ · ${x.fare.toFixed(2)}×`)),
+        h('span.rival-strip-cost', `-${Math.round(rp.pressure * 100)}% load`),
+      );
+    })(),
+    (() => {
+      const c = closureAt(r.from) ?? closureAt(r.to);
+      return c ? h('div.callout', `Grounded by ${c.title}. Planes wait on the ground until it clears.`) : null;
+    })(),
     h('div.row.between',
       h('div.route-totals', `${r.flights} flights · `, h('span', { class: r.profit >= 0 ? 'pos' : 'neg' }, `${money(r.profit)} lifetime`)),
       h('button.btn.small.danger', {

@@ -1,4 +1,4 @@
-import { MODEL_BY_ID, attendantsNeeded, PILOTS_PER_PLANE } from '../../data/planes';
+import { MODEL_BY_ID, attendantsNeeded, isFreighter, PILOTS_PER_PLANE } from '../../data/planes';
 import { SEATS, WIFI } from '../../data/amenities';
 import { S } from '../../game/state';
 import { bus } from '../../game/bus';
@@ -18,7 +18,7 @@ import type { Panel } from './types';
 import { openCrewPicker } from './crewPicker';
 
 export const fleetPanel: Panel = {
-  id: 'fleet', title: 'Your Fleet', short: 'Fleet', icon: 'fleet', color: '#219ebc', key: 'F',
+  id: 'fleet', title: 'Your Fleet', short: 'Fleet', icon: 'fleet', color: '#1d5fbf', key: 'F',
   render,
 };
 
@@ -67,7 +67,7 @@ function statusLine(p: Plane): HTMLElement {
     const t = (s.time - p.leg.depart) / (p.leg.arrive - p.leg.depart);
     return h('div.status.flying',
       h('span.status-badge', 'IN FLIGHT'),
-      h('span', `${p.leg.from} → ${p.leg.to} · ${p.leg.pax} pax · ETA ${duration(p.leg.arrive - s.time)}`),
+      h('span', `${p.leg.from} → ${p.leg.to} · ${p.leg.cargo ? `${p.leg.cargo} t freight` : `${p.leg.pax} pax`} · ETA ${duration(p.leg.arrive - s.time)}`),
       h('div.progress', h('div.progress-fill', { style: { width: `${t * 100}%` } }), h('span.progress-plane', { style: { left: `${t * 100}%` } }, '✈')),
     );
   }
@@ -156,8 +156,8 @@ function planeCard(p: Plane): HTMLElement {
     ),
     h('div.field', h('span.field-label', 'Route'), routeSelect),
     crewRow(p, 'pilot'),
-    crewRow(p, 'attendant'),
-    h('div.upgrades', upgradeSelect(p, 'wifi'), upgradeSelect(p, 'seats')),
+    isFreighter(model) ? null : crewRow(p, 'attendant'),
+    isFreighter(model) ? h('div.upgrades', h('span.upgrade', `Freighter · ${model.cargo} t hold`)) : h('div.upgrades', upgradeSelect(p, 'wifi'), upgradeSelect(p, 'seats')),
     h('div.row.end',
       h('button.btn.small', {
         disabled: p.status === 'flying' || p.status === 'repair' || p.condition >= 99.5,

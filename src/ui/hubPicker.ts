@@ -1,4 +1,4 @@
-import { AIRPORTS, AIRPORT_BY_CODE, RECOMMENDED_HUBS, SIZE_LABEL } from '../data/airports';
+import { AIRPORTS, AIRPORT_BY_CODE, RECOMMENDED_HUBS, SIZE_LABEL, TRAITS } from '../data/airports';
 import { h } from './dom';
 
 interface HubPickerOptions {
@@ -19,7 +19,7 @@ export function hubPicker(opts: HubPickerOptions): HTMLElement {
   const label = (code: string) => {
     const a = AIRPORT_BY_CODE[code];
     const note = opts.note?.(code);
-    return `${a.city} (${a.code}) · ${SIZE_LABEL[a.size]}${note ? ` · ${note}` : ''}`;
+    return `${a.city} (${a.code}) · ${SIZE_LABEL[a.size]}${a.trait ? ` · ${TRAITS[a.trait].name}` : ''}${note ? ` · ${note}` : ''}`;
   };
 
   const select = h('select.route-select',

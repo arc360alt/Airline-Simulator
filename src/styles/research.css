@@ -1,55 +1,63 @@
-.rp-banner { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
-.rp-banner b { font-weight: 600; }
+.rp-banner { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
+.rp-banner b { font-weight: 800; }
 .rp-banner .hint { margin: 2px 0 8px; }
+/* research points as a big counter plate */
 .rp-orb {
-  width: 72px;
-  height: 72px;
+  width: 76px;
+  height: 76px;
   flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--accent);
-  box-shadow: var(--glow), inset 0 0 18px var(--accent-soft);
-  background: radial-gradient(circle, var(--accent-soft), transparent 70%);
+  border-radius: var(--radius);
+  background: var(--sign);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
+  overflow: hidden;
 }
-.rp-orb::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; border: 1px dashed var(--edge-strong); animation: spin 18s linear infinite; }
-.rp-orb span { font-family: var(--font-mono); font-size: 20px; font-weight: 500; color: var(--accent); line-height: 1; }
-.rp-orb small { font-family: var(--font-cond); font-size: 10px; font-weight: 600; letter-spacing: 0.16em; color: var(--muted); }
-@keyframes spin { to { transform: rotate(360deg); } }
+.rp-orb::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: repeating-linear-gradient(-45deg, var(--sign-accent, #ffc400) 0 6px, var(--sign) 6px 12px); }
+.rp-orb span { font-family: var(--font-mono); font-size: 23px; font-weight: 600; color: var(--sign-accent, #ffc400); line-height: 1; margin-top: 6px; }
+.rp-orb small { font-size: 9.5px; font-weight: 800; letter-spacing: 0.12em; color: var(--sign-muted); margin-top: 3px; }
 
+/* the tree sits on engineering graph paper */
 .tree-scroll {
   overflow: auto;
-  border: 1px solid var(--edge);
-  border-radius: 10px;
+  border: 1.5px solid var(--edge-strong);
+  border-radius: var(--radius);
   background:
-    radial-gradient(circle at 1px 1px, var(--edge) 1px, transparent 1.2px) 0 0 / 16px 16px,
-    var(--well);
+    linear-gradient(var(--edge) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, var(--edge) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--glass-strong);
   max-height: 58vh;
 }
+:root[data-theme='dark'] .tree-scroll { background:
+    linear-gradient(var(--well-strong) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, var(--well-strong) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--bg1); }
 .tree { position: relative; }
-.lane { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--edge); }
+.lane { position: absolute; left: 0; right: 0; border-bottom: 2px solid var(--lane); }
+.lane::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--lane); }
 .lane-label {
   position: absolute;
-  left: 12px;
-  top: 6px;
-  font-family: var(--font-cond);
-  font-weight: 600;
+  left: 4px;
+  top: 0;
+  font-weight: 800;
   font-size: 10.5px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--lane);
+  color: #fff;
+  background: var(--lane);
+  padding: 3px 8px 1px;
 }
 .tree-links { position: absolute; left: 0; top: 0; pointer-events: none; }
-.tree-links .link { fill: none; stroke: var(--edge-strong); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.tree-links .link.on { stroke: var(--accent); stroke-dasharray: none; filter: drop-shadow(0 0 3px var(--accent)); }
+.tree-links .link { fill: none; stroke: var(--edge-strong); stroke-width: 2; stroke-dasharray: 3 4; text-decoration: none; }
+.tree-links .link.on { stroke: var(--text); stroke-dasharray: none; }
 
 .node {
   position: absolute;
-  border: 1px solid var(--edge-strong);
-  border-radius: 8px;
+  border: 1.5px solid var(--edge-strong);
+  border-radius: var(--radius);
   background: var(--glass-strong);
   display: flex;
   flex-direction: column;
@@ -57,23 +65,24 @@
   justify-content: center;
   gap: 3px;
   padding: 4px 6px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: transform 0.08s, box-shadow 0.08s;
   text-align: center;
 }
+:root[data-theme='dark'] .node { background: var(--glass); }
 .node-emoji { font-size: 16px; line-height: 1; height: 17px; display: grid; place-items: center; color: var(--muted); }
-.node-name { font-weight: 600; font-size: 12px; line-height: 1.15; }
-.node-cost { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); }
-.node.done { border-color: var(--lane); background: color-mix(in srgb, var(--lane) 14%, var(--glass-strong)); }
-.node.done .node-cost { color: var(--lane); }
-.node.ready { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--glow); }
-.node.ready:hover, .node.open:hover { border-color: var(--accent); }
-.node.locked { opacity: 0.4; border-style: dashed; }
-.node.locked .node-name { font-weight: 500; }
+.node-name { font-weight: 800; font-size: 11.5px; line-height: 1.15; }
+.node-cost { font-family: var(--font-mono); font-weight: 600; font-size: 9.5px; color: var(--muted); }
+.node.done { border-color: var(--lane); background: var(--lane); color: #fff; }
+.node.done .node-cost, .node.done .node-emoji { color: rgba(255, 255, 255, 0.85); }
+.node.ready { border: 2px solid var(--text); box-shadow: var(--shadow-sm); }
+.node.ready:hover, .node.open:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow); }
+.node.locked { opacity: 0.45; border-style: dashed; }
+.node.locked .node-name { font-weight: 600; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11.5px; color: var(--muted); margin: 10px 0; }
-.legend-item::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--edge-strong); margin-right: 6px; vertical-align: -1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 12px 0; }
+.legend-item::before { content: ''; display: inline-block; width: 11px; height: 11px; border: 1.5px solid var(--edge-strong); margin-right: 6px; vertical-align: -1px; }
 .legend-item.done::before { background: var(--good); border-color: var(--good); }
-.legend-item.ready::before { border-color: var(--accent); box-shadow: var(--glow); }
+.legend-item.ready::before { border: 2px solid var(--text); box-shadow: 2px 2px 0 var(--text); }
 .legend-item.locked::before { border-style: dashed; }
 
 .research-list { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
@@ -82,12 +91,13 @@
   grid-template-columns: 26px 1fr auto;
   gap: 12px;
   align-items: center;
-  padding: 9px 12px;
-  border: 1px solid var(--edge);
-  border-left: 2px solid var(--lane);
-  border-radius: 8px;
-  background: var(--well);
+  padding: 9px 12px 7px;
+  border: 1.5px solid var(--edge-strong);
+  border-left: 6px solid var(--lane);
+  border-radius: var(--radius);
+  background: var(--glass-strong);
 }
-.research-item b { font-weight: 600; }
+:root[data-theme='dark'] .research-item { background: var(--well); }
+.research-item b { font-weight: 800; }
 .research-item .hint { margin: 0; }
-.research-item .why { font-size: 11px; color: var(--amber); }
+.research-item .why { font-size: 11px; color: var(--amber); font-weight: 700; }

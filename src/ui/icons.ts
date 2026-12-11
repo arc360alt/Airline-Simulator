@@ -15,6 +15,11 @@ const PATHS: Record<string, string> = {
   pause: '<path d="M8.5 5v14M15.5 5v14"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   check: '<path d="M5 12.5 10 17.5 19 7"/>',
+  contracts: '<rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V2.5h6V4"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
+  market: '<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/><path d="M15 6h5v5"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7M10 17h4"/>',
+  rival: '<path d="M4 20 14 10M14 10l2-6 4 4-6 2"/><path d="M20 20 10 10M10 10 8 4 4 8l6 2"/>',
 };
 
 export function icon(name: string, size = 18): string {

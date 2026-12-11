@@ -1,4 +1,4 @@
-import { MODEL_BY_ID, PLANE_MODELS, attendantsNeeded, type PlaneModel } from '../../data/planes';
+import { MODEL_BY_ID, PLANE_MODELS, attendantsNeeded, isFreighter, type PlaneModel } from '../../data/planes';
 import { RESEARCH_BY_ID } from '../../data/research';
 import { S } from '../../game/state';
 import { bus } from '../../game/bus';
@@ -12,7 +12,7 @@ import { act, bar, empty, tabs } from './common';
 import type { Panel } from './types';
 
 export const storePanel: Panel = {
-  id: 'store', title: 'Hangar Store', short: 'Store', icon: 'store', color: '#ff5d3a', key: 'B',
+  id: 'store', title: 'Hangar Store', short: 'Store', icon: 'store', color: '#d9480f', key: 'B',
   render,
 };
 
@@ -25,14 +25,24 @@ function render(): HTMLElement {
   return h('div', tabEl, tab === 'new' ? newPlanes() : usedPlanes());
 }
 
+const MAX = {
+  capacity: Math.max(...PLANE_MODELS.map((m) => m.capacity)),
+  speed: Math.max(...PLANE_MODELS.map((m) => m.speed)),
+  range: Math.max(...PLANE_MODELS.map((m) => m.range)),
+  fuelBurn: Math.max(...PLANE_MODELS.map((m) => m.fuelBurn)),
+  cargo: Math.max(...PLANE_MODELS.map((m) => m.cargo ?? 0)),
+};
+
 function specs(m: PlaneModel): HTMLElement {
   const safety = Math.max(0, 1.6 - m.risk);
   return h('div.specs',
-    h('div.spec', h('span', 'Seats'), bar(m.capacity, 520, '#ff5d3a'), h('b', String(m.capacity))),
-    h('div.spec', h('span', 'Speed'), bar(m.speed, 2150, '#219ebc'), h('b', `${m.speed} km/h`)),
-    h('div.spec', h('span', 'Range'), bar(m.range, 14800, '#2a9d8f'), h('b', dist(m.range))),
-    h('div.spec', h('span', 'Thirst'), bar(m.fuelBurn, 16, '#e63946'), h('b', `${m.fuelBurn} L/km`)),
-    h('div.spec', h('span', 'Safety'), bar(safety, 1, '#8ac926'), h('b', safety > 0.75 ? 'Great' : safety > 0.55 ? 'Good' : 'Meh')),
+    isFreighter(m)
+      ? h('div.spec', h('span', 'Cargo'), bar(m.cargo!, MAX.cargo, '#8d6e63'), h('b', `${m.cargo} t`))
+      : h('div.spec', h('span', 'Seats'), bar(m.capacity, MAX.capacity, '#d9480f'), h('b', String(m.capacity))),
+    h('div.spec', h('span', 'Speed'), bar(m.speed, MAX.speed, '#1d5fbf'), h('b', `${m.speed} km/h`)),
+    h('div.spec', h('span', 'Range'), bar(m.range, MAX.range, '#0d7c86'), h('b', dist(m.range))),
+    h('div.spec', h('span', 'Thirst'), bar(Math.sqrt(m.fuelBurn), Math.sqrt(MAX.fuelBurn), '#c8102e'), h('b', `${m.fuelBurn} L/km`)),
+    h('div.spec', h('span', 'Safety'), bar(safety, 1, '#2f8a3e'), h('b', safety > 0.75 ? 'Great' : safety > 0.55 ? 'Good' : 'Meh')),
   );
 }
 
@@ -49,8 +59,9 @@ function newPlanes(): HTMLElement {
       return h(`article.card.model-card${lock ? '.locked' : ''}`, { style: { '--livery': m.color } as any },
         h('div.model-hero', h('span.model-emoji', iconEl('fleet', 26)), h('div', h('div.model-name', m.name), h('div.model-maker', m.maker))),
         h('p.model-blurb', m.blurb),
+        m.perk ? h('div.model-perk', `★ ${m.perk}`) : null,
         specs(m),
-        h('div.model-crew', `Crew: 2 pilots + ${attendantsNeeded(m)} attendant${attendantsNeeded(m) > 1 ? 's' : ''}`),
+        h('div.model-crew', isFreighter(m) ? 'Crew: 2 pilots, no cabin crew' : `Crew: 2 pilots + ${attendantsNeeded(m)} attendant${attendantsNeeded(m) > 1 ? 's' : ''}`),
         h('div.row.between',
           h('div.price-tag', money(m.price)),
           lock
@@ -86,9 +97,10 @@ function usedPlanes(): HTMLElement {
         const lock = locked(m);
         const saving = 1 - l.price / m.price;
         return h(`article.card.model-card.used${lock ? '.locked' : ''}`, { style: { '--livery': m.color } as any },
-          h('div.model-hero', h('span.model-emoji', iconEl('fleet', 26)), h('div', h('div.model-name', m.name), h('div.model-maker', `${l.age} years old · ${m.capacity} seats`))),
+          h('div.model-hero', h('span.model-emoji', iconEl('fleet', 26)), h('div', h('div.model-name', m.name), h('div.model-maker', `${l.age} years old · ${isFreighter(m) ? `${m.cargo} t cargo` : `${m.capacity} seats`}`))),
           h('div.cond', h('span', `Condition ${l.condition}%`), meter(l.condition)),
           h('div.sticker', `-${Math.round(saving * 100)}%`),
+          l.seller ? h('div.fire-sale', `Fire sale · ${l.seller}`) : null,
           h('div.row.between',
             h('div.price-tag', money(l.price), h('s.old-price', money(m.price))),
             lock

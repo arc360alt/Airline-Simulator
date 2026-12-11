@@ -7,6 +7,8 @@ import { AIRPORT_BY_CODE } from '../../data/airports';
 import { hubPicker } from '../hubPicker';
 import { money } from '../format';
 import { LIVERIES } from '../onboarding';
+import { DEFAULT_LIVERY, PATTERNS, SECONDARY_COLOURS, TAIL_ART, liveryPreview } from '../livery';
+import type { Livery } from '../../game/types';
 import { ACCENTS, resolvedTheme } from '../theme';
 import type { Accent } from '../../game/types';
 import { report } from '../toast';
@@ -15,7 +17,7 @@ import { refreshPanel, section } from './common';
 import type { Panel } from './types';
 
 export const settingsPanel: Panel = {
-  id: 'settings', title: 'Settings', short: 'Settings', icon: 'settings', color: '#8d99ae', key: 'O',
+  id: 'settings', title: 'Settings', short: 'Settings', icon: 'settings', color: '#5c6068', key: 'O',
   render,
 };
 
@@ -112,7 +114,7 @@ function render(): HTMLElement {
     ),
     section('Shortcuts',
       h('div.shortcuts',
-        ['Space · pause', '1–4 · speed', 'F · fleet', 'B · store', 'C · crew', 'R · routes', 'A · airports', 'S · service', 'T · research', 'L · books', 'O · settings', 'Esc · close']
+        ['Space · pause', '1–4 · speed', 'F · fleet', 'B · store', 'C · crew', 'R · routes', 'A · airports', 'S · service', 'K · contracts', 'T · research', 'M · market', 'L · books', 'O · settings', 'Esc · close']
           .map((k) => h('span.kbd', k)),
       ),
     ),
@@ -120,12 +122,12 @@ function render(): HTMLElement {
 }
 
 /** Unsaved profile edits; kept outside render() so the panel's periodic redraw doesn't wipe them. */
-let draft: { name: string; code: string; slogan: string; color: string } | null = null;
+let draft: { name: string; code: string; slogan: string; color: string; livery: Livery } | null = null;
 
 /** Rename the airline, its code, slogan or livery at any time. */
 function airlineSection(): HTMLElement {
   const a = S().airline;
-  const d = (draft ??= { name: a.name, code: a.code, slogan: a.slogan, color: a.color });
+  const d = (draft ??= { name: a.name, code: a.code, slogan: a.slogan, color: a.color, livery: { ...(a.livery ?? DEFAULT_LIVERY) } });
   const name = h('input.text-input', { value: d.name, maxlength: 28, oninput: () => (d.name = name.value) }) as HTMLInputElement;
   const code = h('input.text-input.code-input', {
     value: d.code,
@@ -133,16 +135,49 @@ function airlineSection(): HTMLElement {
     oninput: () => (d.code = code.value = code.value.toUpperCase().replace(/[^A-Z]/g, '')),
   }) as HTMLInputElement;
   const slogan = h('input.text-input', { value: d.slogan, maxlength: 40, placeholder: 'Optional', oninput: () => (d.slogan = slogan.value) }) as HTMLInputElement;
-  const swatches = LIVERIES.map((c) =>
-    h(`button.swatch${c === d.color ? '.active' : ''}`, {
-      type: 'button',
-      style: { background: c },
-      onclick: (e: Event) => {
-        d.color = c;
-        swatches.forEach((s) => s.classList.toggle('active', s === e.currentTarget));
-      },
-    }),
+  // live preview: repaints in place so typing in the form isn't interrupted
+  const preview = h('div.livery-preview');
+  const paint = () => {
+    preview.replaceChildren(liveryPreview(d.color, d.livery, (d.code || 'XX').toUpperCase()));
+    editor.querySelectorAll<HTMLElement>('[data-primary]').forEach((el) => el.classList.toggle('active', el.dataset.primary === d.color));
+    editor.querySelectorAll<HTMLElement>('[data-secondary]').forEach((el) => el.classList.toggle('active', el.dataset.secondary === d.livery.secondary));
+    editor.querySelectorAll<HTMLElement>('[data-pattern]').forEach((el) => el.classList.toggle('active', el.dataset.pattern === d.livery.pattern));
+    editor.querySelectorAll<HTMLElement>('[data-art]').forEach((el) => el.classList.toggle('active', el.dataset.art === d.livery.tailArt));
+  };
+  const colourInput = (value: string, set: (v: string) => void) =>
+    h('input.colour-input', { type: 'color', value, title: 'Custom colour', oninput: (e: Event) => { set((e.target as HTMLInputElement).value); paint(); } });
+  const editor = h('div.livery-editor',
+    preview,
+    h('div.field', h('span.field-label', 'Main colour'),
+      h('div.swatches',
+        LIVERIES.map((c) => h('button.swatch', { type: 'button', 'data-primary': c, style: { background: c }, onclick: () => { d.color = c; paint(); } })),
+        colourInput(d.color, (v) => (d.color = v)),
+      ),
+    ),
+    h('div.field', h('span.field-label', 'Stripe & tail colour'),
+      h('div.swatches',
+        SECONDARY_COLOURS.map((c) => h('button.swatch', { type: 'button', 'data-secondary': c, style: { background: c }, onclick: () => { d.livery.secondary = c; paint(); } })),
+        colourInput(d.livery.secondary, (v) => (d.livery.secondary = v)),
+      ),
+    ),
+    h('div.field', h('span.field-label', 'Paint scheme'),
+      h('div.segmented.wrap-seg', PATTERNS.map((p) => h('button', { type: 'button', 'data-pattern': p.id, onclick: () => { d.livery.pattern = p.id; paint(); } }, p.name))),
+    ),
+    h('div.field', h('span.field-label', 'Tail art'),
+      h('div.art-picker', TAIL_ART.map((t) => h('button.art-btn', { type: 'button', 'data-art': t.id, title: t.name, onclick: () => { d.livery.tailArt = t.id; paint(); } },
+        t.path ? h('span.art-ico') : h('span.art-txt', t.id === 'code' ? 'AB' : '—'),
+        h('small', t.name),
+      ))),
+    ),
   );
+  // tail-art icons are SVG paths, so set them up after creation
+  editor.querySelectorAll<HTMLElement>('.art-btn').forEach((btn) => {
+    const t = TAIL_ART.find((x) => x.id === btn.dataset.art);
+    const slot = btn.querySelector('.art-ico');
+    if (t?.path && slot) slot.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20"><path d="${t.path}" fill="currentColor"/></svg>`;
+  });
+  code.addEventListener('input', paint);
+  paint();
   return section('Airline profile',
     h('form', {
       onsubmit: (e: Event) => {
@@ -156,7 +191,7 @@ function airlineSection(): HTMLElement {
         h('label.field', h('span.field-label', 'Code'), code),
         h('label.field.grow', h('span.field-label', 'Slogan'), slogan),
       ),
-      h('div.field', h('span.field-label', 'Livery colour'), h('div.swatches', swatches)),
+      h('div.field', h('span.field-label', 'Livery'), editor),
       h('div.row.end',
         h('button.btn.ghost', { type: 'button', onclick: () => { draft = null; refreshPanel(); } }, 'Reset'),
         h('button.btn.primary', { type: 'submit' }, 'Save profile'),

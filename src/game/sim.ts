@@ -1,15 +1,16 @@
-import { MODEL_BY_ID, PLANE_MODELS } from '../data/planes';
-import { AIRPORT_BY_CODE } from '../data/airports';
+import { MODEL_BY_ID, PLANE_MODELS, isFreighter } from '../data/planes';
+import { AIRPORT_BY_CODE, traitOf } from '../data/airports';
 import { randomAvatarColor, randomName, randomTrait } from '../data/names';
 import type { Plane, Staff, Role, Incident } from './types';
 import { bus } from './bus';
 import { S, game, day, log, uid, MIN_PER_DAY, MINUTES_PER_SECOND, saveGame, settings } from './state';
 import {
   crashShare, crewFor, crewReady, dailySalaries, estimateLeg, incidentRisk, mods, parkingFees, planeJoy,
-  repairCost, repairMinutes, salaryFor, turnaroundMinutes, xpForNext,
+  hasFacility, repairCost, repairMinutes, salaryFor, turnaroundMinutes, xpForNext,
 } from './economy';
 import { greatCircle } from './geo';
 import { money } from '../ui/format';
+import { closureAt, onCrash, onLanding, worldDay } from './world';
 
 const MAX_STEP = 5;
 let autosaveTimer = 0;
@@ -87,6 +88,11 @@ function updatePlane(p: Plane): void {
         p.hold = 'Too damaged to fly';
         return;
       }
+      const closed = closureAt(route.from) ?? closureAt(route.to);
+      if (closed) {
+        p.hold = `Grounded: ${closed.title}`;
+        return;
+      }
       p.hold = '';
       p.status = 'boarding';
       p.statusUntil = s.time + turnaroundMinutes(p);
@@ -150,6 +156,7 @@ function depart(p: Plane): void {
     incident,
     incidentAt: 0.25 + Math.random() * 0.5,
     incidentDone: false,
+    cargo: est.cargo,
   };
   p.status = 'flying';
   p.location = from;
@@ -165,7 +172,10 @@ function arrive(p: Plane): void {
 
   let revenue = leg.revenue;
   let joy = estimateJoy(p);
-  let wear = (0.7 + leg.distance / 4500) * model.wear * m.wear * (0.7 + Math.random() * 0.6);
+  const freighter = isFreighter(model);
+  if (hasFacility(leg.from, 'lounge')) joy += 5;
+  const hangar = hasFacility(leg.to, 'hangar') ? 0.8 : 1;
+  let wear = (0.7 + leg.distance / 4500) * model.wear * m.wear * traitOf(leg.to).wear * hangar * (0.7 + Math.random() * 0.6);
 
   if (leg.incident === 'emergency') {
     revenue *= 0.55; // refunds & vouchers
@@ -196,8 +206,13 @@ function arrive(p: Plane): void {
   s.stats.flights++;
   s.stats.pax += leg.pax;
   s.today.pax += leg.pax;
-  s.satisfaction = s.satisfaction * 0.94 + joy * 0.06;
-  s.reputation += ((joy - 50) / 260) * (joy > 50 ? m.repGain : 1);
+  // freight doesn't complain: only passenger flights move satisfaction
+  if (!freighter) {
+    s.satisfaction = s.satisfaction * 0.94 + joy * 0.06;
+    s.reputation += ((joy - 50) / 260) * (joy > 50 ? m.repGain : 1);
+  } else if (leg.incident) {
+    s.reputation -= 0.3;
+  }
   s.reputation = Math.max(0, Math.min(100, s.reputation));
   s.rp += (0.25 + leg.distance / 3500) * m.rpMult;
 
@@ -211,6 +226,7 @@ function arrive(p: Plane): void {
       log(`${st.name} reached level ${st.level}.`, 'good');
     }
   }
+  onLanding(p, leg);
 }
 
 function estimateJoy(p: Plane): number {
@@ -244,6 +260,7 @@ function crash(p: Plane, at: number): void {
     'bad',
     true,
   );
+  onCrash();
   bus.emit('crash', { planeId: p.id, lat: pos.lat, lon: pos.lon });
   if (settings.pauseOnCrash) {
     game.speed = 0;
@@ -295,16 +312,14 @@ function newDay(): void {
   // planes age a year every month of game time
   for (const p of s.planes) p.age += 1 / 30;
 
-  // fuel price wanders around
+  // fuel price wanders around (shocks and gluts now arrive as world events)
   const drift = (Math.random() - 0.5) * 0.08 + (0.85 - s.fuelPrice) * 0.05;
   s.fuelPrice = Math.max(0.45, Math.min(1.6, s.fuelPrice + drift));
-  if (Math.random() < 0.05) {
-    const spike = Math.random() < 0.5;
-    s.fuelPrice = Math.max(0.45, Math.min(1.6, s.fuelPrice * (spike ? 1.3 : 0.75)));
-    log(spike ? 'Oil supply shock: fuel prices up 30%.' : 'Oversupply: fuel prices down 25%.', spike ? 'bad' : 'good', true);
-  }
+
+  worldDay();
 
   if (d - s.lastMarketDay >= 2) refreshMarket();
+  s.reputation = Math.max(0, Math.min(100, s.reputation));
   if (d - s.lastCandidatesDay >= 1) refreshCandidates();
 
   if (s.money < 0) {
@@ -318,6 +333,9 @@ export function refreshMarket(): void {
   const s = S();
   s.lastMarketDay = day();
   const available = PLANE_MODELS.filter((m) => !m.requires || s.research.includes(m.requires));
+  // fire-sale planes from bankrupt rivals stick around for one more refresh
+  const fireSale = s.market.filter((l) => l.seller && !l.id.endsWith('!'));
+  fireSale.forEach((l) => (l.id += '!'));
   s.market = Array.from({ length: 5 }, () => {
     const model = available[Math.floor(Math.random() * available.length)];
     const condition = Math.round(30 + Math.random() * 55);
@@ -325,6 +343,7 @@ export function refreshMarket(): void {
     const price = Math.round((model.price * (0.22 + condition / 230) * Math.max(0.35, 1 - age * 0.018)) / 1000) * 1000;
     return { id: uid('L'), modelId: model.id, condition, age, price };
   });
+  s.market.push(...fireSale);
 }
 
 export function makeCandidate(role: Role): Staff {

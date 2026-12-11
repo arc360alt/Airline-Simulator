@@ -11,7 +11,7 @@ import { act, avatar, empty, stat, tabs } from './common';
 import type { Panel } from './types';
 
 export const crewPanel: Panel = {
-  id: 'crew', title: 'Crew & Hiring', short: 'Crew', icon: 'crew', color: '#8338ec', key: 'C',
+  id: 'crew', title: 'Crew & Hiring', short: 'Crew', icon: 'crew', color: '#7b3fb8', key: 'C',
   render,
 };
 
